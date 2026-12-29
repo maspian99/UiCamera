@@ -1,0 +1,49 @@
+name: Build uiCam
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'corretto'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Ganti identitas
+        run: |
+          sed -i 's/applicationId = "com.hinnka.mycamera"$/applicationId = "com.maspian99.uicamx"/' app/build.gradle.kts
+          sed -i -E '/settings_donation/! s/Photon ?Camera/uiCam/g' app/src/main/res/values*/strings.xml
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/black"/>
+              <foreground android:drawable="@drawable/uicam_mark"/>
+          </adaptive-icon>
+          XML
+          cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          cat > app/src/main/res/drawable/uicam_mark.xml <<'XML'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:strokeColor="#FFB020" android:strokeWidth="6" android:pathData="M54,32a22,22 0,1 1,-0.1 0z"/>
+              <path android:fillColor="#FFFFFF" android:pathData="M54,44a10,10 0,1 1,-0.1 0z"/>
+          </vector>
+          XML
+      - name: Terapkan desain
+        run: |
+          J=app/src/main/java/com/hinnka/mycamera
+          ubah() { sed -i "$1" "$2"; grep -qF -- "$3" "$2" || { echo "Gagal mengubah $2"; exit 1; }; }
+          ubah 's/0xFFFFCD34/0xFFFFB020/' $J/model/AppAppearance.kt '0xFFFFB020'
+          ubah 's/CaptureButtonSize = 72.dp/CaptureButtonSize = 68.dp/' $J/ui/camera/CameraBottomControlsLayout.kt 'CaptureButtonSize = 68.dp'
+          F=$J/ui/camera/CameraScreen.kt
+          ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/) 0.95f else 1f/) 0.85f else 1f/' $F '0.85f else 1f'
+          ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/else -> 2.dp$/else -> 5.dp/' $F 'else -> 5.dp'
+          ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/width = 1.dp,/width = 3.dp,/' $F 'width = 3.dp,'
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDefaultDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uiCam-apk
+          path: app/build/outputs/apk/default/debug/*.apk
+          if-no-files-found: error
