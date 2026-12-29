@@ -38,6 +38,28 @@ jobs:
           ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/) 0.95f else 1f/) 0.85f else 1f/' $F '0.85f else 1f'
           ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/else -> 2.dp$/else -> 5.dp/' $F 'else -> 5.dp'
           ubah '/^fun CaptureButton(/,/rememberPhotoCaptureProgress(progress/ s/width = 1.dp,/width = 3.dp,/' $F 'width = 3.dp,'
+      - name: Pasang liquid glass
+        run: |
+          python3 - <<'PY'
+          J = 'app/src/main/java/com/hinnka/mycamera/ui/'
+          def ubah(f, lama, baru):
+              t = open(J + f).read()
+              assert lama in t, f'Gagal: {lama!r} tidak ada di {f}'
+              open(J + f, 'w').write(t.replace(lama, baru, 1))
+          def kaca(bentuk):
+              return ('.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.04f))))\n'
+                      '            .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), Color.White.copy(alpha = 0.12f))), ' + bentuk + ')')
+          B = 'components/PhysicalButton.kt'
+          ubah(B, '.background(backgroundColor)', '.background(backgroundColor)\n            ' + kaca('shape'))
+          t = open(J + B).read()
+          for imp in ('androidx.compose.foundation.border', 'androidx.compose.ui.unit.dp'):
+              if f'import {imp}\n' not in t:
+                  t = t.replace('import ', f'import {imp}\nimport ', 1)
+          open(J + B, 'w').write(t)
+          S = 'camera/CameraScreen.kt'
+          ubah(S, 'if (selected) Color.Black.copy(alpha = 0.28f)', 'if (selected) Color.Black.copy(alpha = 0.8f)')
+          ubah(S, 'if (selected) Color.White.copy(alpha = 0.18f)', 'if (selected) Color.White.copy(alpha = 0.45f)')
+          PY
       - name: Build APK
         run: |
           chmod +x gradlew
