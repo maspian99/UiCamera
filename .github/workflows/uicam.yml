@@ -60,6 +60,44 @@ jobs:
           ubah(S, 'if (selected) Color.Black.copy(alpha = 0.28f)', 'if (selected) Color.Black.copy(alpha = 0.8f)')
           ubah(S, 'if (selected) Color.White.copy(alpha = 0.18f)', 'if (selected) Color.White.copy(alpha = 0.45f)')
           PY
+      - name: Susun ulang layar kamera
+        run: |
+          python3 - <<'PY'
+          F = 'app/src/main/java/com/hinnka/mycamera/ui/camera/CameraScreen.kt'
+          t = open(F).read()
+          def ubah(lama, baru):
+              global t
+              assert lama in t, 'Gagal, tidak ketemu: ' + lama[:60]
+              t = t.replace(lama, baru, 1)
+          ubah('    onFilterClick: () -> Unit,\n', '    onFilterClick: () -> Unit,\n    onSwitchCamera: () -> Unit = {},\n')
+          ubah('onFilterClick = {', 'onSwitchCamera = ::switchCameraWithPreviewTransition,\nonFilterClick = {')
+          # pindahkan galeri ke baris bawah
+          a = t.index('                Box(\n                    modifier = Modifier\n                        .align(Alignment.CenterStart)')
+          b = t.index('                CaptureButton(\n', a)
+          galeri = t[a:b].replace('.align(Alignment.CenterStart)', '').replace('.padding(start = sideControlInset ?: 32.dp)', '.padding(start = 20.dp)')
+          t = t[:a] + t[b:]
+          ubah('                val showUltraHighResolution = state.ultraHighResolutionSupported',
+               '                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {\n' + galeri +
+               '                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {\n'
+               '                val showUltraHighResolution = state.ultraHighResolutionSupported')
+          akhir = 'onModeSelected = onCaptureModeSelected\n                    )\n                }\n'
+          ubah(akhir, akhir +
+               '                }\n'
+               '                PhysicalButton(\n'
+               '                    onClick = onSwitchCamera,\n'
+               '                    enabled = !state.videoRecordingState.isRecording && !state.videoRecordingState.isProcessing,\n'
+               '                    modifier = Modifier.padding(end = 20.dp).size(CameraControlsLayoutDefaults.SideButtonSize).autoRotate(),\n'
+               '                    shape = CircleShape\n'
+               '                ) {\n'
+               '                    Icon(AppIcons.Cameraswitch, contentDescription = "Ganti kamera", tint = Color.White, modifier = Modifier.size(24.dp))\n'
+               '                }\n'
+               '                }\n')
+          open(F, 'w').write(t)
+          L = F.replace('CameraScreen.kt', 'CameraBottomControlsLayout.kt')
+          u = open(L).read()
+          assert 'ModeSwitcherHeight = 36.dp' in u
+          open(L, 'w').write(u.replace('ModeSwitcherHeight = 36.dp', 'ModeSwitcherHeight = 48.dp').replace('ModeSwitcherSpacing = 30.dp', 'ModeSwitcherSpacing = 18.dp'))
+          PY
       - name: Build APK
         run: |
           chmod +x gradlew
